@@ -147,7 +147,7 @@
                   Send
                 </button>
               </div>
-              <p class="mt-2 text-xs text-stone-400">{{ draft.trim() ? "You are typing..." : "Messages are delivered through the realtime investor-admin room." }}</p>
+              <p v-if="draft.trim()" class="mt-2 text-xs text-stone-400">You are typing...</p>
             </form>
           </section>
 
@@ -168,7 +168,7 @@
 import { computed, nextTick, onMounted, ref, watch } from "vue";
 import { ArrowLeft, CheckCheck, Clock3, FileText, MessageCircle, Paperclip, Plus, Search, Send } from "@lucide/vue";
 import { state, store } from "../stores/adminStore";
-import { investorRoomId, investorRoomPrefix, markMessagesRead, realtimeState, staffInvestorRoomId } from "../stores/realtimeStore";
+import { investorRoomId, investorRoomPrefix, markMessagesRead, realtimeState, staffInvestorRoomId, unreadMessagesFor } from "../stores/realtimeStore";
 
 const draft = ref("");
 const searchTerm = ref("");
@@ -185,14 +185,13 @@ const conversations = computed(() => state.investors.map((investor, index) => {
   const roomId = investorRoomId(investor.id);
   const messages = sortedMessages.value.filter((message) => message.roomId === roomId || String(message.roomId || "").startsWith(roomPrefix));
   const lastMessage = messages.at(-1);
-  const inboundMessages = messages.filter((message) => message.senderRole === "investor");
   return {
     investor,
     roomId,
     lastMessage,
     messages,
     online: realtimeState.status === "connected" && index === 0,
-    unreadCount: selectedInvestorId.value === investor.id ? 0 : inboundMessages.length,
+    unreadCount: selectedInvestorId.value === investor.id ? 0 : unreadMessagesFor({ roomPrefix }),
     preview: lastMessage?.body || "Ready to start",
     timeLabel: lastMessage ? formatRelativeTime(lastMessage.createdAt) : "No history",
   };
@@ -234,19 +233,26 @@ const scrollMessagesToBottom = async () => {
   if (messagesScroller.value) messagesScroller.value.scrollTop = messagesScroller.value.scrollHeight;
 };
 
-watch(() => [selectedInvestorId.value, roomMessages.value.length], scrollMessagesToBottom);
+watch(() => [selectedInvestorId.value, roomMessages.value.length], () => {
+  markCurrentConversationRead();
+  scrollMessagesToBottom();
+});
 
 const selectConversation = (investorId) => {
   selectedInvestorId.value = investorId;
-  markMessagesRead();
+  markMessagesRead({ roomPrefix: investorRoomPrefix(investorId) });
   scrollMessagesToBottom();
 };
 
 onMounted(() => {
   if (!selectedInvestorId.value && state.investors[0]) selectedInvestorId.value = state.investors[0].id;
-  markMessagesRead();
+  markCurrentConversationRead();
   scrollMessagesToBottom();
 });
+
+function markCurrentConversationRead() {
+  if (selectedRoomPrefix.value) markMessagesRead({ roomPrefix: selectedRoomPrefix.value });
+}
 
 const useTemplate = (value) => {
   draft.value = value;
