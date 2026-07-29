@@ -21,10 +21,18 @@ const isOwnEvent = (event) => {
   return Boolean(senderId && senderId === String(realtimeState.identity.id || ""));
 };
 
+const isMessageNotification = (event) => {
+  if (!event) return false;
+  if (event.roomId || event.senderRole) return true;
+  return String(event.title || "").toLowerCase().startsWith("new message from");
+};
+
+const appNotifications = (items = []) => items.filter((item) => !isMessageNotification(item));
+
 export const applyRealtimeEvent = (event) => {
   if (event.type === "snapshot") {
     realtimeState.messages = event.messages || [];
-    realtimeState.notifications = event.notifications || [];
+    realtimeState.notifications = appNotifications(event.notifications || []);
     realtimeState.unreadNotifications = realtimeState.notifications.filter((item) => !item.read && !isOwnEvent(item)).length;
     realtimeState.unreadMessages = realtimeState.messages.filter((item) => !isOwnEvent(item)).length;
     return;
@@ -36,6 +44,7 @@ export const applyRealtimeEvent = (event) => {
     }
   }
   if (event.type === "notification") {
+    if (isMessageNotification(event)) return;
     if (!realtimeState.notifications.some((item) => item.id === event.id)) {
       realtimeState.notifications.unshift(event);
       if (!isOwnEvent(event)) realtimeState.unreadNotifications += 1;

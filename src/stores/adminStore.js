@@ -158,7 +158,11 @@ const request = async (path, options = {}) => {
 
 const replaceState = (payload) => {
   const { materials, ...nextPayload } = payload || {};
-  Object.assign(state, seedData(), nextPayload);
+  const nextState = { ...seedData(), ...nextPayload };
+  for (const key of ["users", "investors", "properties", "investorProperties", "payments", "updates", "milestones", "documents"]) {
+    if (!Array.isArray(nextState[key])) nextState[key] = [];
+  }
+  Object.assign(state, nextState);
   delete state.materials;
 };
 
